@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>추억의 오락실 갤러그 (Galaga Retro)</title>
+    <!-- 복고풍 8비트 폰트 및 한글 폰트 불러오기 -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* 기본 레이아웃 및 리셋 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            background-color: #0b0b16;
+            color: #fff;
+            font-family: 'Press Start 2P', 'Noto Sans KR', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 아케이드 캐비닛 스타일 컨테이너 */
+        .arcade-cabinet {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            height: 100vh;
+            max-height: 850px;
+            background: #12121e;
+            border: 4px solid #3a3a5e;
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.8), inset 0 0 20px rgba(0,0,0,0.6);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 상단 전광판 (마퀴) */
+        .marquee {
+            height: 50px;
+            background: linear-gradient(180deg, #d31027, #ea384d);
+            border-bottom: 4px solid #3a3a5e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+        .marquee h1 {
+            font-size: 18px;
+            color: #ffe600;
+            text-shadow: 3px 3px 0px #000, 0 0 10px #ffe600;
+            letter-spacing: 4px;
+            animation: pulse 1.5s infinite alternate;
+        }
+
+        /* 게임 화면 영역 */
+        .screen-container {
+            position: relative;
+            flex: 1;
+            background-color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* 브라운관(CRT) 효과 필터 */
+        .crt-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 4px, 6px 100%;
+            z-index: 5;
+            pointer-events: none;
+            opacity: 0.85;
+        }
+
+        #gameCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            background-color: #000;
+        }
+
+        /* UI 오버레이 */
+        .ui-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.8);
+            text-align: center;
+            padding: 20px;
+        }
+
+        .ui-screen.hidden {
+            display: none !important;
+        }
+
+        .title-logo {
+            color: #ffe600;
+            font-size: 32px;
+            margin-bottom: 20px;
+            text-shadow: 4px 4px 0px #d31027;
+            letter-spacing: 2px;
+        }
+
+        .subtitle {
+            font-size: 10px;
+            color: #00ffff;
+            margin-bottom: 40px;
+            line-height: 1.6;
+        }
+
+        .menu-btn {
+            font-family: 'Press Start 2P', monospace;
+            background: #ffe600;
+            color: #000;
+            border: none;
+            padding: 15px 30px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 4px;
+            box-shadow: 4px 4px 0px #d31027;
+            transition: all 0.1s ease;
+            margin-bottom: 15px;
+            outline: none;
+        }
+
+        .menu-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px #d31027;
+        }
+
+        .instructions {
+            font-family: 'Noto Sans KR', sans-serif;
+            font-size: 12px;
+            color: #a0a0c0;
+            margin-top: 30px;
+            line-height: 1.8;
+            max-width: 80%;
+        }
+
+        /* 오락실 조작부 (컨트롤러 패널) */
+        .control-panel {
+            background: #23233c;
+            border-top: 4px solid #3a3a5e;
+            padding: 15px 10px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            position: relative;
+        }
+
+        /* 조이스틱 버튼들 */
+        .dpad-container {
+            display: flex;
+            gap: 15px;
+        }
+
+        .btn-dir {
+            width: 65px;
+            height: 60px;
+            background: #555577;
+            border: 4px solid #8888aa;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: #fff;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #333344;
+            transition: transform 0.05s;
+            touch-action: manipulation;
+        }
+
+        .btn-dir:active, .btn-dir.active {
+            transform: translateY(4px);
+            box-shadow: 0 0px 0 #333344;
+            background: #444466;
+        }
+
+        .btn-fire-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .btn-fire {
+            width: 75px;
+            height: 75px;
+            background: #ff2233;
+            border: 5px solid #ff7788;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 1px 1px 1px #000;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #aa1122, inset 0 4px 10px rgba(255,255,255,0.4);
+            transition: transform 0.05s;
+            touch-action: manipulation;
+        }
+
+        .btn-fire:active, .btn-fire.active {
+            transform: translateY(6px);
+            box-shadow: 0 0px 0 #aa1122;
+            background: #dd0011;
+        }
+
+        .btn-label {
+            font-size: 8px;
+            color: #a0a0c0;
+            margin-top: 5px;
+            text-transform: uppercase;
+        }
+
+        /* 사운드 제어 버튼 */
+        .mute-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 5px;
+            color: #fff;
+            padding: 5px 8px;
+            font-size: 10px;
+            cursor: pointer;
+            z-index: 15;
+            font-family: 'Noto Sans KR', sans-serif;
+            outline: none;
+        }
+
+        /* 일시정지 버튼 */
+        .pause-btn {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 5px;
+            color: #fff;
+            padding: 5px 8px;
+            font-size: 10px;
+            cursor: pointer;
+            z-index: 15;
+            font-family: 'Noto Sans KR', sans-serif;
+            outline: none;
+        }
+
+        /* 점수 기록 디스플레이 */
+        .highscores-list {
+            list-style-type: none;
+            width: 100%;
+            max-width: 300px;
+            margin: 20px auto;
+            text-align: left;
+            font-size: 11px;
+            color: #ff9900;
+        }
+
+        .highscores-list li {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            border-bottom: 1px dashed #333;
+            padding-bottom: 4px;
+        }
+
+        @keyframes pulse {
+            from { text-shadow: 0 0 5px #ffcc00, 2px 2px 0px #000; }
+            to { text-shadow: 0 0 15px #ff3300, 2px 2px 0px #000; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="arcade-cabinet">
+        <!-- 상단 간판 -->
+        <div class="marquee">
+            <h1>GALAGA RETRO</h1>
+        </div>
+
+        <!-- 게임 사운드 및 일시정지 제어 -->
+        <button id="pauseBtn" class="pause-btn">일시정지</button>
+        <button id="muteBtn" class="mute-btn">소리 켬</button>
+
+        <!-- 브라운관 게임 화면 -->
+        <div class="screen-container">
+            <div class="crt-overlay"></div>
+            <canvas id="gameCanvas" width="450" height="600"></canvas>
+
+            <!-- 시작 대기 화면 -->
+            <div id="startScreen" class="ui-screen">
+                <div class="title-logo">GALAGA</div>
+                <div class="subtitle">1990s ARCADE SHOOTING REVIVAL</div>
+                <button id="startBtn" class="menu-btn">게임 시작</button>
+                <div class="instructions">
+                    <p><strong>[PC 조작법]</strong></p>
+                    <p>←, → 방향키: 좌우 이동 | Space: 미사일 발사</p>
+                    <p>P키: 일시정지</p>
+                    <br>
+                    <p><strong>[모바일 조작법]</strong></p>
+                    <p>하단 가상 방향키 및 FIRE 터치</p>
+                </div>
+            </div>
+
+            <!-- 게임오버 화면 -->
+            <div id="gameOverScreen" class="ui-screen hidden">
+                <div class="title-logo" style="color: #ff2233; text-shadow: 4px 4px 0 #000;">GAME OVER</div>
+                <div id="finalScore" style="font-size: 14px; margin-bottom: 20px; color: #fff;">SCORE: 0000</div>
+                <div id="highScoreAnnounce" style="font-size: 12px; margin-bottom: 20px; color: #ffe600; display: none;">★ 최고 기록 달성! ★</div>
+                
+                <h3 style="font-size: 12px; color: #00ffff; margin-bottom: 10px;">전당의 기록</h3>
+                <ul id="highscoresList" class="highscores-list">
+                    <!-- 스크립트로 랭킹 주입 -->
+                </ul>
+
+                <button id="restartBtn" class="menu-btn" style="background: #00ff66; box-shadow: 4px 4px 0px #006622;">다시 도전</button>
+            </div>
+
+            <!-- 일시정지 화면 -->
+            <div id="pauseScreen" class="ui-screen hidden" style="background: rgba(0,0,0,0.85)">
+                <div class="title-logo" style="color: #00ffff; text-shadow: 3px 3px 0 #005555;">PAUSED</div>
+                <p style="font-size: 11px; margin-bottom: 30px; line-height: 1.8;">잠시 정지 중입니다.</p>
+                <button id="resumeBtn" class="menu-btn">계속 하기</button>
+            </div>
+        </div>
+
+        <!-- 모바일 가상 패드 -->
+        <div class="control-panel">
+            <div class="dpad-container">
+                <button id="btnLeft" class="btn-dir">◀</button>
+                <button id="btnRight" class="btn-dir">▶</button>
+            </div>
+            <div class="btn-fire-container">
+                <button id="btnFire" class="btn-fire">FIRE</button>
+                <span class="btn-label">미사일 발사</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ----------------------------------------------------
+        // 1. 오디오 합성 시스템 (Web Audio API로 레트로 비프음 합성)
+        // ----------------------------------------------------
+        class SoundSynth {
+            constructor() {
+                this.ctx = null;
+                this.muted = true; // 최초에는 안전성 및 브라우저 보안 정책을 위해 기본 음소거 상태로 시작
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playShoot() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                
+                // 플레이어 슛 사운드: 주파수가 급속히 상승하는 아케이드 레이저 효과음
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.15);
+                
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+
+            playEnemyShoot() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                
+                // 적군 발사음: 부드럽게 하강하는 음파 효과음
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(800, now);
+                osc.frequency.exponentialRampToValueAtTime(150, now + 0.2);
+                
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                osc.start(now);
+                osc.stop(now + 0.21);
+            }
+
+            playExplosion(isPlayer = false) {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const duration = isPlayer ? 0.8 : 0.3;
+                
+                // 백색 소음 오디오 버퍼 생성 (폭발 파편 타격음)
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                
+                // 저역 주파수 통과 필터를 결합하여 육중한 파괴음 묘사
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(isPlayer ? 300 : 600, now);
+                filter.frequency.exponentialRampToValueAtTime(isPlayer ? 50 : 100, now + duration);
+                
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(isPlayer ? 0.35 : 0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + duration);
+                
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                noise.start(now);
+                noise.stop(now + duration);
+            }
+
+            playIntroMelody() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                
+                // 갤러그 고유의 유쾌하고 긴박한 스타트 시그널 오프닝 멜로디 재현
+                const notes = [
+                    {f: 587, d: 0.1}, // D5
+                    {f: 659, d: 0.1}, // E5
+                    {f: 784, d: 0.15}, // G5
+                    {f: 659, d: 0.1}, // E5
+                    {f: 784, d: 0.15}, // G5
+                    {f: 880, d: 0.15}, // A5
+                    {f: 1174, d: 0.4}  // D6
+                ];
+                
+                let timeAccumulator = now;
+                notes.forEach(note => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(note.f, timeAccumulator);
+                    
+                    gain.gain.setValueAtTime(0.06, timeAccumulator);
+                    gain.gain.setValueAtTime(0.06, timeAccumulator + note.d - 0.02);
+                    gain.gain.linearRampToValueAtTime(0, timeAccumulator + note.d);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    
+                    osc.start(timeAccumulator);
+                    osc.stop(timeAccumulator + note.d);
+                    
+                    timeAccumulator += note.d;
+                });
+            }
+        }
+
+        const sound = new SoundSynth();
+
+        // ----------------------------------------------------
+        // 2. 게임 설정 및 상태 상수화
+        // ----------------------------------------------------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 가상 드로잉 해상도 고정 (아케이드 세로 정방 종횡비 3:4 적용)
+        const GAME_WIDTH = 450;
+        const GAME_HEIGHT = 600;
+
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('galaga_highscore')) || 5000;
+        let lives = 3;
+        let stage = 1;
+        let gameState = 'START'; // 'START', 'PLAYING', 'PAUSED', 'PAUSED_STAGE_CLEAR', 'GAMEOVER'
+
+        // 엔티티 관리 리스트
+        let player = null;
+        let playerBullets = [];
+        let enemies = [];
+        let enemyBullets = [];
+        let particles = [];
+        let stars = [];
+
+        // 입력 조작 플래그 (PC/모바일 공용)
+        const keys = { Left: false, Right: false, Space: false };
+        let touchLeft = false;
+        let touchRight = false;
+
+        // ----------------------------------------------------
+        // 3. 스타필드 (우주 배경 3중 스크롤 Parallax 효과)
+        // ----------------------------------------------------
+        class Star {
+            constructor() {
+                this.reset(true);
+            }
+            reset(randomY = false) {
+                this.x = Math.random() * GAME_WIDTH;
+                this.y = randomY ? Math.random() * GAME_HEIGHT : -10;
+                this.speed = Math.random() * 2.5 + 0.8; // 심도별 다른 이동 속도
+                this.size = Math.random() * 2;
+                // 우주 고유 성간 색감 묘사
+                this.color = Math.random() > 0.85 ? '#00ffff' : Math.random() > 0.85 ? '#ff33ff' : '#ffffff';
+            }
+            update() {
+                this.y += this.speed;
+                if (this.y > GAME_HEIGHT) {
+                    this.reset(false);
+                }
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+            }
+        }
+
+        function initStars() {
+            stars = [];
+            for (let i = 0; i < 80; i++) {
+                stars.push(new Star());
+            }
+        }
+
+        // ----------------------------------------------------
+        // 4. 플레이어 전투기 클래스
+        // ----------------------------------------------------
+        class PlayerShip {
+            constructor() {
+                this.width = 32;
+                this.height = 32;
+                this.x = GAME_WIDTH / 2 - this.width / 2;
+                this.y = GAME_HEIGHT - 60;
+                this.speed = 5;
+                this.shootCooldown = 0;
+                this.invulnerableTime = 90; // 부활 시 제공되는 무적 시간(프레임 수)
+            }
+
+            update() {
+                if (this.invulnerableTime > 0) this.invulnerableTime--;
+
+                // 이동 범위 수평 벽 제한
+                if (keys.Left || touchLeft) {
+                    this.x -= this.speed;
+                }
+                if (keys.Right || touchRight) {
+                    this.x += this.speed;
+                }
+                this.x = Math.max(10, Math.min(GAME_WIDTH - this.width - 10, this.x));
+
+                if (this.shootCooldown > 0) this.shootCooldown--;
+
+                // 발사 입력 감지
+                if (keys.Space) {
+                    this.shoot();
+                }
+            }
+
+            shoot() {
+                if (this.shootCooldown === 0) {
+                    playerBullets.push(new Bullet(this.x + this.width / 2 - 2, this.y, -7.5, '#00ffff'));
+                    sound.playShoot();
+                    this.shootCooldown = 13; // 발사 간격(연사 속도) 조정
+                }
+            }
+
+            draw() {
+                // 피격 무적 시간 동안 점멸 가시화 연출
+                if (this.invulnerableTime > 0 && Math.floor(this.invulnerableTime / 4) % 2 === 0) {
+                    return;
+                }
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                // 클래식 갤러그 아군 우주선 메인 데칼 및 외각 드로잉
+                ctx.fillStyle = '#ffffff';
+                ctx.shadowColor = '#00ffff';
+                ctx.shadowBlur = 4;
+                
+                ctx.beginPath();
+                ctx.moveTo(16, 0); // 전방 뾰족한 노즈
+                ctx.lineTo(20, 10);
+                ctx.lineTo(28, 16);
+                ctx.lineTo(32, 28);
+                ctx.lineTo(26, 32);
+                ctx.lineTo(22, 26);
+                ctx.lineTo(10, 26);
+                ctx.lineTo(6, 32);
+                ctx.lineTo(0, 28);
+                ctx.lineTo(4, 16);
+                ctx.lineTo(12, 10);
+                ctx.closePath();
+                ctx.fill();
+
+                // 적색 주포 및 장식 파트 추가
+                ctx.fillStyle = '#ff2233';
+                ctx.shadowBlur = 0;
+                ctx.fillRect(14, 12, 4, 12);
+                ctx.fillRect(6, 20, 3, 6);
+                ctx.fillRect(23, 20, 3, 6);
+
+                // 추진체 푸른 불빛
+                ctx.fillStyle = '#00ffff';
+                ctx.fillRect(12, 26, 8, 4);
+
+                ctx.restore();
+            }
+        }
+
+        // ----------------------------------------------------
+        // 5. 총알 클래스
+        // ----------------------------------------------------
+        class Bullet {
+            constructor(x, y, vy, color) {
+                this.x = x;
+                this.y = y;
+                this.w = 4;
+                this.h = 14;
+                this.vy = vy;
+                this.color = color;
+                this.active = true;
+            }
+            update() {
+                this.y += this.vy;
+                if (this.y < -20 || this.y > GAME_HEIGHT + 20) {
+                    this.active = false;
+                }
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 6;
+                ctx.fillRect(this.x, this.y, this.w, this.h);
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        // ----------------------------------------------------
+        // 6. 적 (Galaga Alien) 클래스
+        // ----------------------------------------------------
+        // 적 분류: Zako(파랑, 일반), Goei(빨강, 호위병), Boss(노랑/그린, 대장 - 2회 피격 시 파괴)
+        class Enemy {
+            constructor(gridX, gridY, type) {
+                this.type = type; 
+                this.gridX = gridX; // 정렬 시 안착해야 하는 오프셋 X
+                this.gridY = gridY; // 정렬 시 안착해야 하는 오프셋 Y
+
+                this.x = Math.random() * GAME_WIDTH; // 스폰 시 상단 임의 지점 강하
+                this.y = -50;
+                
+                this.w = 24;
+                this.h = 24;
+
+                this.hp = (type === 'boss') ? 2 : 1;
+                this.points = (type === 'boss') ? 150 : (type === 'goei') ? 80 : 50;
+                
+                this.animFrame = 0;
+                this.animSpeed = Math.random() * 0.05 + 0.02;
+
+                // 적 AI 행동 상태 패턴 정의
+                // 'ENTERING'(최초 편대 집결 진행), 'FORMATION'(대열 제자리 정렬 및 군무), 'DIVING'(하강 돌격), 'RETURNING'(상방 재복귀 과정)
+                this.state = 'ENTERING';
+                this.speed = 2.4 + (stage * 0.1);
+
+                this.angle = 0;
+                this.diveType = Math.random() > 0.5 ? 'sine' : 'loop'; 
+                this.lerpSpeed = 0.04;
+            }
+
+            update() {
+                this.animFrame += this.animSpeed;
+
+                if (this.state === 'ENTERING') {
+                    let dx = this.gridX - this.x;
+                    let dy = this.gridY - this.y;
+                    this.x += dx * this.lerpSpeed;
+                    this.y += dy * this.lerpSpeed;
+
+                    if (Math.abs(dx) < 1.5 && Math.abs(dy) < 1.5) {
+                        this.x = this.gridX;
+                        this.y = this.gridY;
+                        this.state = 'FORMATION';
+                    }
+                } 
+                else if (this.state === 'FORMATION') {
+                    // 전체 오락실 감성의 은은한 대열 좌우 웨이브 연출
+                    const sway = Math.sin(Date.now() * 0.002) * 0.4;
+                    this.x = this.gridX + (sway * 30);
+                    this.y = this.gridY;
+
+                    // 스테이지 레벨에 따른 급강하 공격 확률 제공
+                    if (Math.random() < 0.0007 * stage && player) {
+                        this.startDive();
+                    }
+                } 
+                else if (this.state === 'DIVING') {
+                    this.angle += 0.04;
+                    if (this.diveType === 'sine') {
+                        this.y += this.speed + 1.2;
+                        this.x += Math.sin(this.angle * 2.5) * 3;
+                    } else { 
+                        // 크게 궤적을 그리며 횡이동하는 루핑 궤도 설계
+                        this.y += this.speed + 0.8;
+                        this.x += Math.cos(this.angle) * 2.5;
+                    }
+
+                    // 하강 중 간헐적 사격 트리거
+                    if (Math.random() < 0.015 * stage) {
+                        this.shoot();
+                    }
+
+                    // 화면 최하단 스크롤을 벗어나면, 전형적인 갤러그의 상단 재진입 유도
+                    if (this.y > GAME_HEIGHT) {
+                        this.y = -35;
+                        this.state = 'RETURNING';
+                    }
+                } 
+                else if (this.state === 'RETURNING') {
+                    let dx = this.gridX - this.x;
+                    let dy = this.gridY - this.y;
+                    this.x += dx * this.lerpSpeed;
+                    this.y += dy * this.lerpSpeed;
+
+                    if (Math.abs(dy) < 30) {
+                        this.state = 'FORMATION';
+                    }
+                }
+            }
+
+            startDive() {
+                this.state = 'DIVING';
+                this.angle = 0;
+            }
+
+            shoot() {
+                if (gameState !== 'PLAYING') return;
+                enemyBullets.push(new Bullet(this.x + this.w/2, this.y + this.h, 4 + stage * 0.4, '#ffaa00'));
+                sound.playEnemyShoot();
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                const frame = Math.floor(this.animFrame) % 2;
+                let color = '#00ffff';
+                let accentColor = '#ffffff';
+
+                if (this.type === 'goei') {
+                    color = '#ff2233';
+                    accentColor = '#ffbb00';
+                } else if (this.type === 'boss') {
+                    color = (this.hp === 2) ? '#ffcc00' : '#00ff44'; // 체력 수치에 다른 컬러 변조
+                    accentColor = '#ff33ff';
+                }
+
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 3;
+
+                ctx.fillStyle = color;
+                if (frame === 0) {
+                    // 날개 활짝 펼쳤을 때
+                    ctx.beginPath();
+                    ctx.moveTo(12, 0); 
+                    ctx.lineTo(16, 6);
+                    ctx.lineTo(24, 2);
+                    ctx.lineTo(20, 12);
+                    ctx.lineTo(24, 18);
+                    ctx.lineTo(16, 24);
+                    ctx.lineTo(12, 18);
+                    ctx.lineTo(8, 24);
+                    ctx.lineTo(0, 18);
+                    ctx.lineTo(4, 12);
+                    ctx.lineTo(0, 2);
+                    ctx.lineTo(8, 6);
+                    ctx.closePath();
+                    ctx.fill();
+                } else {
+                    // 기동 및 전진을 위해 날개 오므렸을 때
+                    ctx.beginPath();
+                    ctx.moveTo(12, 0);
+                    ctx.lineTo(16, 6);
+                    ctx.lineTo(22, 6);
+                    ctx.lineTo(18, 14);
+                    ctx.lineTo(20, 22);
+                    ctx.lineTo(12, 18);
+                    ctx.lineTo(4, 22);
+                    ctx.lineTo(6, 14);
+                    ctx.lineTo(2, 6);
+                    ctx.lineTo(8, 6);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // 기하학적인 곤충형 눈 표현
+                ctx.fillStyle = accentColor;
+                ctx.shadowBlur = 0;
+                ctx.fillRect(8, 8, 2, 3);
+                ctx.fillRect(14, 8, 2, 3);
+
+                ctx.restore();
+            }
+        }
+
+        // ----------------------------------------------------
+        // 7. 화려한 폭발 입자 이펙트 (Particles)
+        // ----------------------------------------------------
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.size = Math.random() * 3 + 1.2;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 3.5 + 1;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.04 + 0.02;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= this.decay;
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = this.life;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        function spawnExplosion(x, y, color, count = 15) {
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(x, y, color));
+            }
+        }
+
+        // ----------------------------------------------------
+        // 8. 스테이지 생성 및 대열 자동 재편
+        // ----------------------------------------------------
+        function startStage(stageNum) {
+            stage = stageNum;
+            enemies = [];
+            playerBullets = [];
+            enemyBullets = [];
+
+            // 소리 재생
+            sound.playIntroMelody();
+
+            // 열 8개, 행 4개 배치
+            const colCount = 8;
+            const rowCount = 4;
+            const startX = (GAME_WIDTH - (colCount * 35 - 5)) / 2;
+            const startY = 85;
+
+            for (let r = 0; r < rowCount; r++) {
+                let type = 'zako';
+                if (r === 0) type = 'boss'; 
+                else if (r === 1) type = 'goei'; 
+
+                for (let c = 0; c < colCount; c++) {
+                    const targetX = startX + c * 35;
+                    const targetY = startY + r * 30;
+                    enemies.push(new Enemy(targetX, targetY, type));
+                }
+            }
+        }
+
+        // ----------------------------------------------------
+        // 9. 충돌 판정 및 메인 연산
+        // ----------------------------------------------------
+        function checkCollisions() {
+            if (!player || gameState !== 'PLAYING') return;
+
+            // 9-1. 아군 총알 vs 외계 비행선
+            for (let b = playerBullets.length - 1; b >= 0; b--) {
+                const bullet = playerBullets[b];
+                for (let e = enemies.length - 1; e >= 0; e--) {
+                    const enemy = enemies[e];
+
+                    if (bullet.x < enemy.x + enemy.w &&
+                        bullet.x + bullet.w > enemy.x &&
+                        bullet.y < enemy.y + enemy.h &&
+                        bullet.y + bullet.h > enemy.y) {
+                        
+                        bullet.active = false;
+                        playerBullets.splice(b, 1);
+
+                        enemy.hp--;
+                        if (enemy.hp <= 0) {
+                            let pColor = '#00ffff';
+                            if (enemy.type === 'goei') pColor = '#ff2233';
+                            else if (enemy.type === 'boss') pColor = '#ffcc00';
+
+                            spawnExplosion(enemy.x + enemy.w/2, enemy.y + enemy.h/2, pColor, 18);
+                            sound.playExplosion(false);
+
+                            score += enemy.points;
+                            enemies.splice(e, 1);
+                        } else {
+                            // 단순 한 대 맞았을 때의 화이트 스파크 연출
+                            spawnExplosion(bullet.x, bullet.y, '#ffffff', 5);
+                            sound.playEnemyShoot(); 
+                        }
+                        break; 
+                    }
+                }
+            }
+
+            // 9-2. 적 탄두 vs 아군 우주선 (무적 상태 제외)
+            if (player.invulnerableTime === 0) {
+                for (let b = enemyBullets.length - 1; b >= 0; b--) {
+                    const bullet = enemyBullets[b];
+
+                    if (bullet.x < player.x + player.width &&
+                        bullet.x + bullet.w > player.x &&
+                        bullet.y < player.y + player.height &&
+                        bullet.y + bullet.h > player.y) {
+
+                        bullet.active = false;
+                        enemyBullets.splice(b, 1);
+                        handlePlayerDeath();
+                        break;
+                    }
+                }
+            }
+
+            // 9-3. 적 직접 자폭 공격 vs 아군 우주선 충돌
+            if (player && player.invulnerableTime === 0) {
+                for (let e = enemies.length - 1; e >= 0; e--) {
+                    const enemy = enemies[e];
+                    if (enemy.state === 'DIVING') {
+                        if (enemy.x < player.x + player.width &&
+                            enemy.x + enemy.w > player.x &&
+                            enemy.y < player.y + player.height &&
+                            enemy.y + enemy.h > player.y) {
+
+                            spawnExplosion(enemy.x + enemy.w/2, enemy.y + enemy.h/2, '#ffaa00', 15);
+                            enemies.splice(e, 1);
+                            handlePlayerDeath();
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 플레이어 폭사 시 잔해 연출 및 부활/게임오버 분기
+        function handlePlayerDeath() {
+            sound.playExplosion(true);
+            spawnExplosion(player.x + player.width/2, player.y + player.height/2, '#ffffff', 35);
+            spawnExplosion(player.x + player.width/2, player.y + player.height/2, '#ff3300', 25);
+            
+            lives--;
+            player = null;
+
+            if (lives <= 0) {
+                setTimeout(() => {
+                    endGame();
+                }, 1500);
+            } else {
+                setTimeout(() => {
+                    if (gameState === 'PLAYING') {
+                        player = new PlayerShip();
+                    }
+                }, 1500);
+            }
+        }
+
+        // ----------------------------------------------------
+        // 10. 엔드 게임 및 로컬 랭킹 저장
+        // ----------------------------------------------------
+        function endGame() {
+            gameState = 'GAMEOVER';
+            
+            let isNewHigh = false;
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('galaga_highscore', highScore);
+                isNewHigh = true;
+            }
+
+            saveHighScoreToList(score);
+            renderHighScores();
+
+            document.getElementById('finalScore').textContent = `SCORE: ${score.toLocaleString()}`;
+            document.getElementById('highScoreAnnounce').style.display = isNewHigh ? 'block' : 'none';
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+        }
+
+        function saveHighScoreToList(newScore) {
+            let list = JSON.parse(localStorage.getItem('galaga_scores_list')) || [5000, 3000, 1500, 1000, 500];
+            list.push(newScore);
+            list.sort((a, b) => b - a);
+            list = list.slice(0, 5);
+            localStorage.setItem('galaga_scores_list', JSON.stringify(list));
+        }
+
+        function renderHighScores() {
+            const listEl = document.getElementById('highscoresList');
+            listEl.innerHTML = '';
+            let list = JSON.parse(localStorage.getItem('galaga_scores_list')) || [5000, 3000, 1500, 1000, 500];
+            list.forEach((scr, idx) => {
+                const li = document.createElement('li');
+                li.innerHTML = `<span>${idx + 1}위 기록</span> <span>${scr.toLocaleString()} PTS</span>`;
+                listEl.appendChild(li);
+            });
+        }
+
+        // ----------------------------------------------------
+        // 11. 게임 전체 인스턴스 갱신 / 렌더 루프
+        // ----------------------------------------------------
+        function update() {
+            // 배경 스타필드와 대폭발 파티클은 비게임 화면에서도 생동감 있게 스크롤 지속
+            stars.forEach(star => star.update());
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
+
+            if (gameState !== 'PLAYING') return;
+
+            if (player) {
+                player.update();
+            }
+
+            for (let i = playerBullets.length - 1; i >= 0; i--) {
+                playerBullets[i].update();
+                if (!playerBullets[i].active) playerBullets.splice(i, 1);
+            }
+
+            enemies.forEach(enemy => enemy.update());
+
+            for (let i = enemyBullets.length - 1; i >= 0; i--) {
+                enemyBullets[i].update();
+                if (!enemyBullets[i].active) enemyBullets.splice(i, 1);
+            }
+
+            checkCollisions();
+
+            // 모든 외계 전투기 사살 시 -> 스테이지 클리어 및 다음 전환
+            if (enemies.length === 0 && gameState === 'PLAYING') {
+                gameState = 'PAUSED_STAGE_CLEAR';
+                setTimeout(() => {
+                    if (gameState === 'PAUSED_STAGE_CLEAR') {
+                        gameState = 'PLAYING';
+                        startStage(stage + 1);
+                    }
+                }, 2000);
+            }
+        }
+
+        function draw() {
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+            stars.forEach(star => star.draw());
+            particles.forEach(p => p.draw());
+
+            // 플레이 모드 혹은 일시정지 상태일 때만 게임 내 기물 렌더링
+            if (gameState === 'PLAYING' || gameState === 'PAUSED' || gameState === 'PAUSED_STAGE_CLEAR') {
+                enemies.forEach(enemy => enemy.draw());
+                playerBullets.forEach(b => b.draw());
+                enemyBullets.forEach(b => b.draw());
+                if (player) {
+                    player.draw();
+                }
+            }
+
+            // HUD 디스플레이 정보 렌더링
+            ctx.font = '10px "Press Start 2P"';
+            
+            // 아군 측 점수
+            ctx.fillStyle = '#ff2233';
+            ctx.fillText('1UP', 30, 25);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(score.toString().padStart(6, '0'), 30, 42);
+
+            // 오락실 마스코트 하이스코어 정보판
+            ctx.fillStyle = '#ff2233';
+            ctx.fillText('HIGH SCORE', 160, 25);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(highScore.toString().padStart(6, '0'), 180, 42);
+
+            // 현재 스테이지 단계 지표
+            ctx.fillStyle = '#00ffff';
+            ctx.fillText(`STAGE ${stage}`, GAME_WIDTH - 110, 42);
+
+            // 하단 기체 생명 잔량 표출 (삼각형 우주선 미니어처 아이콘)
+            ctx.fillStyle = '#ffffff';
+            for (let i = 0; i < lives - 1; i++) {
+                const iconX = 20 + i * 25;
+                const iconY = GAME_HEIGHT - 25;
+                
+                ctx.beginPath();
+                ctx.moveTo(iconX + 8, iconY);
+                ctx.lineTo(iconX + 16, iconY + 14);
+                ctx.lineTo(iconX, iconY + 14);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // 스테이지 클리어 보상 텍스트 알림
+            if (gameState === 'PAUSED_STAGE_CLEAR') {
+                ctx.fillStyle = '#00ff66';
+                ctx.font = '14px "Press Start 2P"';
+                ctx.textAlign = 'center';
+                ctx.fillText('STAGE CLEAR!', GAME_WIDTH / 2, GAME_HEIGHT / 2);
+                ctx.font = '9px "Press Start 2P"';
+                ctx.fillText('PREPARING NEXT WAVE...', GAME_WIDTH / 2, GAME_HEIGHT / 2 + 30);
+                ctx.textAlign = 'left'; 
+            }
+        }
+
+        // 애니메이션 프레임 루프 엔진 구동
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // ----------------------------------------------------
+        // 12. 입력 핸들러 및 사용자 이벤트 리스너 바인딩
+        // ----------------------------------------------------
+        function togglePause() {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                document.getElementById('pauseScreen').classList.remove('hidden');
+            } else if (gameState === 'PAUSED') {
+                gameState = 'PLAYING';
+                document.getElementById('pauseScreen').classList.add('hidden');
+            }
+        }
+
+        function initEvents() {
+            // 키보드 리스너
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') keys.Left = true;
+                if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') keys.Right = true;
+                if (e.key === ' ' || e.key === 'ArrowUp') {
+                    keys.Space = true;
+                    e.preventDefault(); // 스페이스바 화면 흘러내림 차단
+                }
+                if (e.key.toLowerCase() === 'p') {
+                    togglePause();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') keys.Left = false;
+                if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') keys.Right = false;
+                if (e.key === ' ' || e.key === 'ArrowUp') keys.Space = false;
+            });
+
+            // 터치 모바일 인터렉션 핸들러 (멀티터치 완전 대응)
+            const btnLeft = document.getElementById('btnLeft');
+            const btnRight = document.getElementById('btnRight');
+            const btnFire = document.getElementById('btnFire');
+
+            btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); touchLeft = true; btnLeft.classList.add('active'); });
+            btnLeft.addEventListener('touchend', (e) => { e.preventDefault(); touchLeft = false; btnLeft.classList.remove('active'); });
+            
+            btnRight.addEventListener('touchstart', (e) => { e.preventDefault(); touchRight = true; btnRight.classList.add('active'); });
+            btnRight.addEventListener('touchend', (e) => { e.preventDefault(); touchRight = false; btnRight.classList.remove('active'); });
+
+            btnFire.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                btnFire.classList.add('active');
+                if (player && gameState === 'PLAYING') {
+                    player.shoot();
+                }
+            });
+            btnFire.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                btnFire.classList.remove('active');
+            });
+
+            // UI 제어용 바인딩
+            document.getElementById('startBtn').addEventListener('click', () => {
+                startGameSession();
+            });
+
+            document.getElementById('restartBtn').addEventListener('click', () => {
+                document.getElementById('gameOverScreen').classList.add('hidden');
+                startGameSession();
+            });
+
+            const pauseBtn = document.getElementById('pauseBtn');
+            const resumeBtn = document.getElementById('resumeBtn');
+
+            pauseBtn.addEventListener('click', () => {
+                togglePause();
+            });
+
+            resumeBtn.addEventListener('click', () => {
+                togglePause();
+            });
+
+            // 사운드 온오프 제어 스위치
+            const muteBtn = document.getElementById('muteBtn');
+            muteBtn.addEventListener('click', () => {
+                sound.muted = !sound.muted;
+                if (!sound.muted) {
+                    sound.init(); 
+                    muteBtn.textContent = '소리 켬';
+                    muteBtn.style.background = '#00ff66';
+                    muteBtn.style.color = '#000';
+                } else {
+                    muteBtn.textContent = '소리 끔';
+                    muteBtn.style.background = 'rgba(255,255,255,0.1)';
+                    muteBtn.style.color = '#fff';
+                }
+            });
+        }
+
+        function startGameSession() {
+            sound.init();
+            
+            score = 0;
+            lives = 3;
+            stage = 1;
+            player = new PlayerShip();
+            
+            initStars();
+            startStage(1);
+
+            document.getElementById('startScreen').classList.add('hidden');
+            gameState = 'PLAYING';
+        }
+
+        // 웹브라우저 창이 준비되면 부팅 진행
+        window.onload = function() {
+            initStars();
+            initEvents();
+            renderHighScores();
+            loop(); // 게임의 렌더 연산 엔진 루프 가동
+        };
+    </script>
+</body>
+</html>
